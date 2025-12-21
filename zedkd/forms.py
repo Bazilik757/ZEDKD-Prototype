@@ -2,7 +2,7 @@ import os
 from typing import Any, Callable, Dict, List
 
 from .paths import FORMS_DIR
-from .utils import safe_load_json, safe_save_json
+from .utils import safe_load_data, safe_save_data
 
 __all__ = [
     "FORMS",
@@ -130,15 +130,15 @@ FORMS = {
 
 
 def form_path(form_no: int) -> str:
-    return os.path.join(FORMS_DIR, f"form_{form_no}.json")
+    return os.path.join(FORMS_DIR, f"form_{form_no}.pkl")
 
 
 def load_form_rows(form_no: int) -> List[Dict[str, Any]]:
-    return safe_load_json(form_path(form_no), [])
+    return safe_load_data(form_path(form_no), [])
 
 
 def save_form_rows(form_no: int, rows: List[Dict[str, Any]]):
-    safe_save_json(form_path(form_no), rows)
+    safe_save_data(form_path(form_no), rows)
 
 
 def append_form_row(form_no: int, row: dict):

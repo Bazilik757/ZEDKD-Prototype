@@ -1,5 +1,5 @@
-import json
 import os
+import pickle
 from datetime import datetime
 from typing import Any
 
@@ -7,8 +7,8 @@ from .paths import AUDIT_LOG_PATH, SEQ_PATH
 
 __all__ = [
     "now_iso",
-    "safe_load_json",
-    "safe_save_json",
+    "safe_load_data",
+    "safe_save_data",
     "log_event",
     "calc_doc_hash_bytes",
     "calc_file_hash",
@@ -21,19 +21,19 @@ def now_iso() -> str:
     return datetime.now().isoformat(timespec="seconds")
 
 
-def safe_load_json(path: str, default: Any):
+def safe_load_data(path: str, default: Any):
     if not os.path.exists(path):
         return default
     try:
-        with open(path, "r", encoding="utf-8") as f:
-            return json.load(f)
+        with open(path, "rb") as f:
+            return pickle.load(f)
     except Exception:
         return default
 
 
-def safe_save_json(path: str, obj: Any) -> None:
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(obj, f, indent=4, ensure_ascii=False)
+def safe_save_data(path: str, obj: Any) -> None:
+    with open(path, "wb") as f:
+        pickle.dump(obj, f)
 
 
 def log_event(user: str, action: str, result: str, doc_id: str | None = None, extra: dict | None = None) -> None:
@@ -45,9 +45,9 @@ def log_event(user: str, action: str, result: str, doc_id: str | None = None, ex
         "doc_id": doc_id,
         "extra": extra or {},
     }
-    data = safe_load_json(AUDIT_LOG_PATH, [])
+    data = safe_load_data(AUDIT_LOG_PATH, [])
     data.append(entry)
-    safe_save_json(AUDIT_LOG_PATH, data)
+    safe_save_data(AUDIT_LOG_PATH, data)
 
 
 def calc_doc_hash_bytes(data: bytes) -> str:
@@ -62,10 +62,10 @@ def calc_file_hash(path: str) -> str:
 
 
 def next_seq(key: str) -> int:
-    data = safe_load_json(SEQ_PATH, {})
+    data = safe_load_data(SEQ_PATH, {})
     val = int(data.get(key, 0)) + 1
     data[key] = val
-    safe_save_json(SEQ_PATH, data)
+    safe_save_data(SEQ_PATH, data)
     return val
 
 

@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import List
 
 from .paths import DOCS_DB_PATH
-from .utils import safe_load_json, safe_save_json
+from .utils import safe_load_data, safe_save_data
 
 __all__ = [
     "DOC_TYPES",
@@ -59,7 +59,7 @@ class DocumentRecord:
 
 
 def load_documents_db() -> List[DocumentRecord]:
-    raw = safe_load_json(DOCS_DB_PATH, [])
+    raw = safe_load_data(DOCS_DB_PATH, [])
     docs: List[DocumentRecord] = []
     for entry in raw:
         try:
@@ -70,7 +70,7 @@ def load_documents_db() -> List[DocumentRecord]:
 
 
 def save_documents_db(docs: List[DocumentRecord]):
-    safe_save_json(DOCS_DB_PATH, [asdict(doc) for doc in docs])
+    safe_save_data(DOCS_DB_PATH, [asdict(doc) for doc in docs])
 
 
 def generate_doc_id() -> str:

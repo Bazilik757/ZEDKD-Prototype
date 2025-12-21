@@ -6,7 +6,7 @@ import secrets
 from typing import Optional
 
 from .paths import ENCRYPTED_DIR, KEYS_DIR, SIGNED_DIR
-from .utils import calc_doc_hash_bytes, log_event, now_iso, safe_load_json, safe_save_json
+from .utils import calc_doc_hash_bytes, log_event, now_iso, safe_load_data, safe_save_data
 
 __all__ = [
     "generate_keys",
@@ -27,17 +27,17 @@ def generate_keys(username: str) -> str:
         "private_key": private_key.hex(),
         "public_key": public_key,
     }
-    path = os.path.join(KEYS_DIR, f"{username}.json")
-    safe_save_json(path, key_data)
+    path = os.path.join(KEYS_DIR, f"{username}.pkl")
+    safe_save_data(path, key_data)
     log_event(username, "generate_keys", "ok", extra={"key_file": path})
     return path
 
 
 def load_keys(username: str):
-    path = os.path.join(KEYS_DIR, f"{username}.json")
+    path = os.path.join(KEYS_DIR, f"{username}.pkl")
     if not os.path.exists(path):
         raise FileNotFoundError(f"Ключи пользователя {username} не найдены")
-    return safe_load_json(path, {})
+    return safe_load_data(path, {})
 
 
 def sign_document(username: str, file_path: str, doc_id: Optional[str] = None) -> str:
@@ -59,16 +59,16 @@ def sign_document(username: str, file_path: str, doc_id: Optional[str] = None) -
         "timestamp": now_iso(),
     }
 
-    out_name = os.path.basename(file_path) + ".sig.json"
+    out_name = os.path.basename(file_path) + ".sig.pkl"
     out_path = os.path.join(SIGNED_DIR, out_name)
-    safe_save_json(out_path, signature)
+    safe_save_data(out_path, signature)
 
     log_event(username, "sign", "ok", doc_id=doc_id or os.path.basename(file_path), extra={"sig_file": out_path})
     return out_path
 
 
 def verify_signature(file_path: str, sig_path: str) -> bool:
-    sig = safe_load_json(sig_path, {})
+    sig = safe_load_data(sig_path, {})
     username = sig.get("username")
     if not username:
         return False
@@ -113,9 +113,9 @@ def encrypt_file(username: str, file_path: str, doc_id: Optional[str] = None) ->
         "created_at": now_iso(),
     }
 
-    out_name = os.path.basename(file_path) + ".enc.json"
+    out_name = os.path.basename(file_path) + ".enc.pkl"
     out_path = os.path.join(ENCRYPTED_DIR, out_name)
-    safe_save_json(out_path, packet)
+    safe_save_data(out_path, packet)
 
     log_event(
         username,
@@ -128,7 +128,7 @@ def encrypt_file(username: str, file_path: str, doc_id: Optional[str] = None) ->
 
 
 def decrypt_file(username: str, enc_path: str, doc_id: Optional[str] = None) -> str:
-    packet = safe_load_json(enc_path, {})
+    packet = safe_load_data(enc_path, {})
     if not packet:
         raise ValueError("Некорректный пакет шифрования")
 

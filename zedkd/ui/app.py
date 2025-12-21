@@ -16,30 +16,30 @@ from ..documents import (
 )
 from ..forms import FORMS, append_form_row, load_form_rows, save_form_rows, update_form_rows
 from ..paths import ARCHIVE_DIR, DOCUMENTS_DIR
-from ..utils import calc_file_hash, log_event, next_seq, now_iso
+from ..utils import calc_file_hash, log_event, next_seq, now_iso, relpath_in_storage, safe_load_data
 from .dialogs import RowEditorDialog
 
 
 class ZEDKDGApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("Система ЗЭДКД компании «Альфа» — Приказы и формы учета")
-        self.root.geometry("1200x760")
-        self.root.minsize(980, 640)
+        self.root.title("ZEDKD | Центр управления документами")
+        self.root.geometry("1280x820")
+        self.root.minsize(1100, 720)
 
         self.current_user = None
         self.docs = load_documents_db()
         self.current_doc_id = None
 
         self.status_var = tk.StringVar(value="Готово")
+        self.user_name_var = tk.StringVar(value="Пользователь: (не выбран)")
+        self.active_view = tk.StringVar(value="flow")
 
         self.style = ttk.Style()
-        try:
-            self.style.theme_use("clam")
-        except Exception:
-            pass
+        self._init_style()
 
         self.build_ui()
+        self.switch_view("flow")
         self.refresh_docs_list()
         self.refresh_forms_all()
         self.refresh_audit()
@@ -50,6 +50,24 @@ class ZEDKDGApp:
 
     def set_status(self, text: str):
         self.status_var.set(text)
+
+    def _init_style(self):
+        try:
+            self.style.theme_use("clam")
+        except Exception:
+            pass
+
+        self.root.configure(bg="#0f172a")
+        accent = "#5eead4"
+        surface = "#111827"
+        muted = "#94a3b8"
+        self.style.configure("TFrame", background=surface)
+        self.style.configure("Title.TLabel", font=("Inter", 16, "bold"), foreground=accent, background=surface)
+        self.style.configure("Muted.TLabel", foreground=muted, background=surface)
+        self.style.configure("Card.TLabelframe", background=surface, relief="solid")
+        self.style.configure("Card.TLabelframe.Label", background=surface, foreground=accent, font=("Inter", 11, "bold"))
+        self.style.configure("Accent.TButton", padding=8, font=("Inter", 10, "bold"))
+        self.style.map("Accent.TButton", background=[("active", accent)], foreground=[("!disabled", "#0f172a")])
 
     def require_user(self):
         if not self.current_user:
@@ -99,77 +117,116 @@ class ZEDKDGApp:
     # -------------------------
 
     def build_ui(self):
-        notebook = ttk.Notebook(self.root)
-        notebook.pack(fill="both", expand=True)
+        shell = ttk.Frame(self.root, padding=14)
+        shell.pack(fill="both", expand=True)
 
-        self.tab_main = ttk.Frame(notebook, padding=10)
-        notebook.add(self.tab_main, text="Приказ: маршрут")
+        header = ttk.Frame(shell)
+        header.pack(fill="x")
+        ttk.Label(header, text="ZEDKD · Центр работы с приказами", style="Title.TLabel").pack(side="left")
+        self.user_label = ttk.Label(header, textvariable=self.user_name_var, style="Muted.TLabel")
+        self.user_label.pack(side="right")
 
-        self.tab_forms = ttk.Frame(notebook, padding=10)
-        notebook.add(self.tab_forms, text="Формы учета")
+        sub = ttk.Frame(shell)
+        sub.pack(fill="x", pady=(6, 10))
+        ttk.Label(sub, text="Маршруты, криптография и учет в едином окне", style="Muted.TLabel").pack(side="left")
+        ttk.Label(sub, textvariable=self.status_var, style="Muted.TLabel").pack(side="right")
 
-        self.tab_audit = ttk.Frame(notebook, padding=10)
-        notebook.add(self.tab_audit, text="Журнал действий")
+        body = ttk.Frame(shell)
+        body.pack(fill="both", expand=True)
 
-        self.build_tab_main()
-        self.build_tab_forms()
-        self.build_tab_audit()
+        main_split = ttk.Panedwindow(body, orient="horizontal")
+        main_split.pack(fill="both", expand=True)
 
-        status_bar = ttk.Label(self.root, textvariable=self.status_var, anchor="w", relief="sunken")
-        status_bar.pack(fill="x", side="bottom")
+        nav = ttk.Frame(main_split, width=260, padding=(10, 12))
+        nav.configure(style="TFrame")
+        main_split.add(nav, weight=0)
 
-    def build_tab_main(self):
-        top = ttk.Frame(self.tab_main)
-        top.pack(fill="x")
+        self.content = ttk.Frame(main_split)
+        main_split.add(self.content, weight=1)
 
-        user_box = ttk.LabelFrame(top, text="Пользователь", padding=10)
-        user_box.pack(side="left", fill="x", expand=True, padx=(0, 8))
+        self.views: Dict[str, ttk.Frame] = {}
+        self._build_nav(nav)
+        self.build_flow_view()
+        self.build_forms_view()
+        self.build_audit_view()
 
-        ttk.Label(user_box, text="Текущий пользователь:").grid(row=0, column=0, sticky="w")
-        self.user_label = ttk.Label(user_box, text="(не выбран)")
-        self.user_label.grid(row=0, column=1, sticky="w", padx=(6, 0))
+        status_bar = ttk.Label(shell, textvariable=self.status_var, anchor="w", relief="sunken")
+        status_bar.pack(fill="x", side="bottom", pady=(10, 0))
 
-        ttk.Button(user_box, text="Сменить пользователя", command=self.change_user).grid(
-            row=1, column=0, columnspan=2, sticky="we", pady=(8, 0)
-        )
-        ttk.Button(user_box, text="Сгенерировать ключи", command=self.handle_generate_keys).grid(
-            row=2, column=0, columnspan=2, sticky="we", pady=(5, 0)
-        )
-        user_box.grid_columnconfigure(1, weight=1)
+    def _build_nav(self, nav: ttk.Frame):
+        ttk.Label(nav, text="Режимы", style="Muted.TLabel").pack(anchor="w", pady=(0, 6))
+        for key, text in [("flow", "Маршрут приказа"), ("forms", "Журналы учета"), ("audit", "Мониторинг действий")]:
+            btn = ttk.Radiobutton(nav, text=text, value=key, variable=self.active_view, command=lambda k=key: self.switch_view(k))
+            btn.pack(fill="x", pady=4)
 
-        doc_box = ttk.LabelFrame(top, text="Документ (внешний файл)", padding=10)
-        doc_box.pack(side="left", fill="x", expand=True)
+        ttk.Separator(nav, orient="horizontal").pack(fill="x", pady=10)
+        quick = ttk.LabelFrame(nav, text="Быстрые действия", padding=10, style="Card.TLabelframe")
+        quick.pack(fill="x")
+        ttk.Button(quick, text="Сменить пользователя", command=self.change_user, style="Accent.TButton").pack(fill="x", pady=4)
+        ttk.Button(quick, text="Сгенерировать ключи", command=self.handle_generate_keys).pack(fill="x", pady=4)
+        ttk.Button(quick, text="Регистрация файла", command=self.register_document_dialog).pack(fill="x", pady=4)
 
-        ttk.Button(doc_box, text="Загрузить документ и зарегистрировать", command=self.register_document_dialog).grid(
-            row=0, column=0, sticky="we", pady=(0, 6)
-        )
-        self.loaded_file_label = ttk.Label(doc_box, text="—")
-        self.loaded_file_label.grid(row=1, column=0, sticky="w")
-        doc_box.grid_columnconfigure(0, weight=1)
+    def switch_view(self, key: str):
+        self.active_view.set(key)
+        for name, frame in self.views.items():
+            frame.pack_forget()
+        if key in self.views:
+            self.views[key].pack(fill="both", expand=True)
 
-        mid = ttk.Frame(self.tab_main)
-        mid.pack(fill="both", expand=True, pady=(10, 0))
+    def build_flow_view(self):
+        frame = ttk.Frame(self.content, padding=10)
+        self.views["flow"] = frame
 
-        left = ttk.LabelFrame(mid, text="Документы", padding=10)
-        left.pack(side="left", fill="both", expand=True, padx=(0, 8))
+        hero = ttk.LabelFrame(frame, text="Живая карточка приказа", padding=12, style="Card.TLabelframe")
+        hero.pack(fill="x")
 
-        self.docs_tree = ttk.Treeview(left, columns=("id", "type", "title", "status"), show="headings", height=12)
-        for col, w in [("id", 160), ("type", 110), ("title", 380), ("status", 260)]:
-            self.docs_tree.heading(col, text=col.upper())
+        top_row = ttk.Frame(hero)
+        top_row.pack(fill="x", pady=(0, 4))
+        self.loaded_file_label = ttk.Label(top_row, text="Файл не выбран", style="Muted.TLabel")
+        self.loaded_file_label.pack(side="left")
+        ttk.Button(top_row, text="Загрузить и зарегистрировать", command=self.register_document_dialog, style="Accent.TButton").pack(side="right", padx=4)
+        ttk.Button(top_row, text="Следующий этап", command=self.run_next_step).pack(side="right", padx=4)
+        ttk.Button(top_row, text="Автопроход", command=self.run_all_steps).pack(side="right", padx=4)
+
+        cards = ttk.Frame(hero)
+        cards.pack(fill="x", pady=(6, 0))
+
+        user_card = ttk.LabelFrame(cards, text="Пользователь", padding=10, style="Card.TLabelframe")
+        user_card.pack(side="left", fill="x", expand=True, padx=(0, 8))
+        ttk.Label(user_card, textvariable=self.user_name_var, style="Muted.TLabel").pack(anchor="w")
+        ttk.Label(user_card, textvariable=self.status_var, style="Muted.TLabel").pack(anchor="w")
+        ttk.Button(user_card, text="Сменить", command=self.change_user).pack(anchor="w", pady=(6, 0))
+
+        crypto_card = ttk.LabelFrame(cards, text="Криптооперации", padding=10, style="Card.TLabelframe")
+        crypto_card.pack(side="left", fill="x", expand=True)
+        ttk.Button(crypto_card, text="Проверка целостности", command=self.check_integrity_button).pack(anchor="w", pady=2)
+        ttk.Button(crypto_card, text="Подписать документ", command=self.sign_now).pack(anchor="w", pady=2)
+        ttk.Button(crypto_card, text="Проверить подпись", command=self.verify_now).pack(anchor="w", pady=2)
+        ttk.Button(crypto_card, text="Зашифровать", command=self.encrypt_now).pack(anchor="w", pady=2)
+        ttk.Button(crypto_card, text="Расшифровать", command=self.decrypt_now).pack(anchor="w", pady=2)
+
+        body = ttk.Frame(frame)
+        body.pack(fill="both", expand=True, pady=(12, 0))
+
+        list_wrap = ttk.LabelFrame(body, text="Активные документы", padding=10, style="Card.TLabelframe")
+        list_wrap.pack(side="left", fill="both", expand=True, padx=(0, 10))
+
+        self.docs_tree = ttk.Treeview(list_wrap, columns=("id", "type", "title", "status"), show="headings", height=14)
+        for col, w, label in [("id", 160, "ID"), ("type", 120, "Тип"), ("title", 340, "Заголовок"), ("status", 260, "Статус")]:
+            self.docs_tree.heading(col, text=label)
             self.docs_tree.column(col, width=w, anchor="w")
         self.docs_tree.pack(fill="both", expand=True)
-
         self.docs_tree.bind("<<TreeviewSelect>>", self.on_select_doc)
 
-        btns = ttk.Frame(left)
-        btns.pack(fill="x", pady=(8, 0))
-        ttk.Button(btns, text="Удалить документ", command=self.delete_selected_doc).pack(side="left")
-        ttk.Button(btns, text="Открыть путь файла", command=self.open_doc_file).pack(side="left", padx=6)
+        doc_actions = ttk.Frame(list_wrap)
+        doc_actions.pack(fill="x", pady=(8, 0))
+        ttk.Button(doc_actions, text="Открыть файл", command=self.open_doc_file).pack(side="left")
+        ttk.Button(doc_actions, text="Удалить", command=self.delete_selected_doc).pack(side="left", padx=6)
 
-        right = ttk.Frame(mid)
+        right = ttk.Frame(body)
         right.pack(side="left", fill="both", expand=True)
 
-        card = ttk.LabelFrame(right, text="Карточка документа", padding=10)
+        card = ttk.LabelFrame(right, text="Карточка маршрута", padding=12, style="Card.TLabelframe")
         card.pack(fill="x")
 
         self.card_vars = {k: tk.StringVar(value="") for k in [
@@ -177,52 +234,50 @@ class ZEDKDGApp:
             "created_at", "hash", "status", "step", "order_reg_no", "carrier_no"
         ]}
 
-        row = 0
-        def add_row(label, key):
-            nonlocal row
-            ttk.Label(card, text=label).grid(row=row, column=0, sticky="w", padx=(0, 6), pady=2)
-            ttk.Label(card, textvariable=self.card_vars[key]).grid(row=row, column=1, sticky="w", pady=2)
-            row += 1
+        grid = ttk.Frame(card)
+        grid.pack(fill="x")
+        labels = [
+            ("ID", "doc_id"),
+            ("Тип", "doc_type"),
+            ("Заголовок", "title"),
+            ("Автор", "author"),
+            ("Отдел", "department"),
+            ("Гриф/конф.", "conf"),
+            ("Дата регистрации", "created_at"),
+            ("Хэш", "hash"),
+            ("Статус", "status"),
+            ("Этап", "step"),
+            ("Рег.№ приказа", "order_reg_no"),
+            ("Носитель (Ф1)", "carrier_no"),
+        ]
+        for i, (label, key) in enumerate(labels):
+            ttk.Label(grid, text=f"{label}:", style="Muted.TLabel").grid(row=i, column=0, sticky="w", pady=2, padx=(0, 6))
+            ttk.Label(grid, textvariable=self.card_vars[key]).grid(row=i, column=1, sticky="w", pady=2)
+        grid.grid_columnconfigure(1, weight=1)
 
-        add_row("ID:", "doc_id")
-        add_row("Тип:", "doc_type")
-        add_row("Заголовок:", "title")
-        add_row("Автор:", "author")
-        add_row("Отдел:", "department")
-        add_row("Гриф/отметка конф.:", "conf")
-        add_row("Дата регистрации:", "created_at")
-        add_row("Хэш:", "hash")
-        add_row("Статус:", "status")
-        add_row("Текущий этап:", "step")
-        add_row("Рег.№ приказа:", "order_reg_no")
-        add_row("Носитель (Ф1):", "carrier_no")
-
-        card.grid_columnconfigure(1, weight=1)
-
-        wf = ttk.LabelFrame(right, text="Маршрут (по схеме) + контроль", padding=10)
+        wf = ttk.LabelFrame(right, text="Дорожная карта", padding=10, style="Card.TLabelframe")
         wf.pack(fill="both", expand=True, pady=(10, 0))
 
         self.workflow_list = tk.Listbox(wf, height=12)
-        self.workflow_list.pack(fill="x")
+        self.workflow_list.pack(fill="both", expand=True)
         for s in ORDER_WORKFLOW_STEPS:
             self.workflow_list.insert("end", s)
 
         wf_btns = ttk.Frame(wf)
-        wf_btns.pack(fill="x", pady=(10, 6))
-        ttk.Button(wf_btns, text="Выполнить следующий этап", command=self.run_next_step).pack(side="left")
-        ttk.Button(wf_btns, text="Пройти все оставшиеся этапы", command=self.run_all_steps).pack(side="left", padx=6)
-        ttk.Button(wf_btns, text="Проверить целостность (кнопка)", command=self.check_integrity_button).pack(side="left", padx=6)
+        wf_btns.pack(fill="x", pady=(8, 0))
+        ttk.Button(wf_btns, text="Следующий шаг", command=self.run_next_step).pack(side="left")
+        ttk.Button(wf_btns, text="Все шаги", command=self.run_all_steps).pack(side="left", padx=6)
 
-        wf_btns2 = ttk.Frame(wf)
-        wf_btns2.pack(fill="x", pady=(6, 0))
-        ttk.Button(wf_btns2, text="Подписать (вручную)", command=self.sign_now).pack(side="left")
-        ttk.Button(wf_btns2, text="Проверить подпись (вручную)", command=self.verify_now).pack(side="left", padx=6)
-        ttk.Button(wf_btns2, text="Зашифровать (вручную)", command=self.encrypt_now).pack(side="left", padx=6)
-        ttk.Button(wf_btns2, text="Расшифровать (вручную)", command=self.decrypt_now).pack(side="left", padx=6)
+    def build_forms_view(self):
+        frame = ttk.Frame(self.content, padding=12)
+        self.views["forms"] = frame
 
-    def build_tab_forms(self):
-        self.forms_notebook = ttk.Notebook(self.tab_forms)
-        self.forms_notebook.pack(fill="both", expand=True)
+        header = ttk.LabelFrame(frame, text="Журналы учета", padding=10, style="Card.TLabelframe")
+        header.pack(fill="x")
+        ttk.Label(header, text="Работа с электронными журналами форм 1–9", style="Muted.TLabel").pack(anchor="w")
+
+        self.forms_notebook = ttk.Notebook(frame)
+        self.forms_notebook.pack(fill="both", expand=True, pady=(10, 0))
 
         self.form_views = {}
 
@@ -233,7 +288,7 @@ class ZEDKDGApp:
 
     def build_form_tab(self, parent, form_no: int):
         meta = FORMS[form_no]
-        ttk.Label(parent, text=meta["title"], font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(0, 6))
+        ttk.Label(parent, text=meta["title"], font=("Inter", 11, "bold")).pack(anchor="w", pady=(0, 6))
 
         columns = meta["columns"]
 
@@ -265,12 +320,16 @@ class ZEDKDGApp:
 
         self.form_views[form_no] = {"tree": tree, "columns": columns}
 
-    def build_tab_audit(self):
-        top = ttk.Frame(self.tab_audit)
-        top.pack(fill="x")
-        ttk.Button(top, text="Обновить журнал", command=self.refresh_audit).pack(side="right")
+    def build_audit_view(self):
+        frame = ttk.Frame(self.content, padding=12)
+        self.views["audit"] = frame
 
-        wrap = ttk.Frame(self.tab_audit)
+        header = ttk.LabelFrame(frame, text="Мониторинг действий", padding=10, style="Card.TLabelframe")
+        header.pack(fill="x")
+        ttk.Label(header, text="Отслеживание регистраций, шагов маршрута и криптографии", style="Muted.TLabel").pack(anchor="w")
+        ttk.Button(header, text="Обновить", command=self.refresh_audit).pack(anchor="e", pady=(6, 0))
+
+        wrap = ttk.Frame(frame)
         wrap.pack(fill="both", expand=True, pady=(10, 0))
 
         self.audit_tree = ttk.Treeview(
@@ -307,7 +366,7 @@ class ZEDKDGApp:
         username = simpledialog.askstring("Пользователь", "Введите имя пользователя:")
         if username:
             self.current_user = username.strip()
-            self.user_label.config(text=self.current_user)
+            self.user_name_var.set(f"Пользователь: {self.current_user}")
             self.set_status(f"Пользователь: {self.current_user}")
 
     def handle_generate_keys(self):
@@ -656,7 +715,7 @@ class ZEDKDGApp:
         for i in self.audit_tree.get_children():
             self.audit_tree.delete(i)
 
-        data = safe_load_json(AUDIT_LOG_PATH, [])
+        data = safe_load_data(AUDIT_LOG_PATH, [])
         for e in data[-2000:]:
             self.audit_tree.insert(
                 "",
@@ -872,7 +931,7 @@ class ZEDKDGApp:
                 if not d.sig_path or not os.path.exists(d.sig_path):
                     sig_path = filedialog.askopenfilename(
                         title="Выберите файл подписи",
-                        filetypes=[("Подпись", "*.sig.json"), ("Все файлы", "*.*")]
+                        filetypes=[("Подпись", "*.sig.pkl"), ("Все файлы", "*.*")]
                     )
                     if not sig_path:
                         raise ValueError("Файл подписи не выбран")
@@ -1014,7 +1073,7 @@ class ZEDKDGApp:
             return
         sig_path = filedialog.askopenfilename(
             title="Выберите файл подписи",
-            filetypes=[("Подпись", "*.sig.json"), ("Все файлы", "*.*")]
+            filetypes=[("Подпись", "*.sig.pkl"), ("Все файлы", "*.*")]
         )
         if not sig_path:
             return
@@ -1054,7 +1113,7 @@ class ZEDKDGApp:
             return
         enc_path = filedialog.askopenfilename(
             title="Выберите зашифрованный файл",
-            filetypes=[("Зашифрованные файлы", "*.enc.json"), ("Все файлы", "*.*")]
+            filetypes=[("Зашифрованные файлы", "*.enc.pkl"), ("Все файлы", "*.*")]
         )
         if not enc_path:
             return

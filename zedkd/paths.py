@@ -11,9 +11,9 @@ DECRYPTED_DIR = os.path.join(STORAGE_DIR, "decrypted")
 ARCHIVE_DIR = os.path.join(STORAGE_DIR, "archive")
 FORMS_DIR = os.path.join(STORAGE_DIR, "forms")
 
-AUDIT_LOG_PATH = os.path.join(STORAGE_DIR, "audit_log.json")
-DOCS_DB_PATH = os.path.join(STORAGE_DIR, "documents_db.json")
-SEQ_PATH = os.path.join(STORAGE_DIR, "sequences.json")
+AUDIT_LOG_PATH = os.path.join(STORAGE_DIR, "audit_log.pkl")
+DOCS_DB_PATH = os.path.join(STORAGE_DIR, "documents_db.pkl")
+SEQ_PATH = os.path.join(STORAGE_DIR, "sequences.pkl")
 
 
 __all__ = [

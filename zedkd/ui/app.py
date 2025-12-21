@@ -5,7 +5,13 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from typing import Optional, Dict, Any, List
 
-from ..crypto import decrypt_file, encrypt_file, sign_document, verify_signature
+from ..crypto import (
+    decrypt_file,
+    encrypt_file,
+    generate_keys,
+    sign_document,
+    verify_signature,
+)
 from ..documents import (
     DOC_TYPES,
     ORDER_WORKFLOW_STEPS,

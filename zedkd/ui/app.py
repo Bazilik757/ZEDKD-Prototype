@@ -15,8 +15,8 @@ from ..documents import (
     save_documents_db,
 )
 from ..forms import FORMS, append_form_row, load_form_rows, save_form_rows, update_form_rows
-from ..paths import ARCHIVE_DIR, AUDIT_LOG_PATH, DOCUMENTS_DIR
-from ..utils import calc_file_hash, log_event, next_seq, now_iso, relpath_in_storage, safe_load_data
+from ..paths import ARCHIVE_DIR, DOCUMENTS_DIR
+from ..utils import calc_file_hash, load_audit_events, log_event, next_seq, now_iso, relpath_in_storage
 from .dialogs import RowEditorDialog
 
 
@@ -373,8 +373,8 @@ class ZEDKDGApp:
         if not self.require_user():
             return
         try:
-            path = generate_keys(self.current_user)
-            messagebox.showinfo("Ключи созданы", f"Файл ключей: {path}")
+            key_id = generate_keys(self.current_user)
+            messagebox.showinfo("Ключи созданы", f"Идентификатор ключей: {key_id}")
             self.set_status("Ключи успешно созданы")
             self.refresh_audit()
         except Exception as e:
@@ -715,8 +715,8 @@ class ZEDKDGApp:
         for i in self.audit_tree.get_children():
             self.audit_tree.delete(i)
 
-        data = safe_load_data(AUDIT_LOG_PATH, [])
-        for e in data[-2000:]:
+        data = load_audit_events(limit=2000)
+        for e in data:
             self.audit_tree.insert(
                 "",
                 "end",

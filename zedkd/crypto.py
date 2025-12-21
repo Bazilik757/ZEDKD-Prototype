@@ -5,7 +5,6 @@ import os
 import secrets
 from typing import Optional
 
-from .paths import ENCRYPTED_DIR, KEYS_DIR, SIGNED_DIR
 from .utils import calc_doc_hash_bytes, log_event, now_iso, safe_load_data, safe_save_data
 
 __all__ = [
@@ -27,17 +26,18 @@ def generate_keys(username: str) -> str:
         "private_key": private_key.hex(),
         "public_key": public_key,
     }
-    path = os.path.join(KEYS_DIR, f"{username}.pkl")
-    safe_save_data(path, key_data)
-    log_event(username, "generate_keys", "ok", extra={"key_file": path})
-    return path
+    key_id = f"keys:{username}"
+    safe_save_data(key_id, key_data)
+    log_event(username, "generate_keys", "ok", extra={"key_id": key_id})
+    return key_id
 
 
 def load_keys(username: str):
-    path = os.path.join(KEYS_DIR, f"{username}.pkl")
-    if not os.path.exists(path):
+    key_id = f"keys:{username}"
+    data = safe_load_data(key_id, {})
+    if not data:
         raise FileNotFoundError(f"Ключи пользователя {username} не найдены")
-    return safe_load_data(path, {})
+    return data
 
 
 def sign_document(username: str, file_path: str, doc_id: Optional[str] = None) -> str:
@@ -59,12 +59,11 @@ def sign_document(username: str, file_path: str, doc_id: Optional[str] = None) -
         "timestamp": now_iso(),
     }
 
-    out_name = os.path.basename(file_path) + ".sig.pkl"
-    out_path = os.path.join(SIGNED_DIR, out_name)
-    safe_save_data(out_path, signature)
+    sig_id = f"signature:{os.path.basename(file_path)}:{signature['timestamp']}"
+    safe_save_data(sig_id, signature)
 
-    log_event(username, "sign", "ok", doc_id=doc_id or os.path.basename(file_path), extra={"sig_file": out_path})
-    return out_path
+    log_event(username, "sign", "ok", doc_id=doc_id or os.path.basename(file_path), extra={"sig_id": sig_id})
+    return sig_id
 
 
 def verify_signature(file_path: str, sig_path: str) -> bool:
@@ -113,18 +112,17 @@ def encrypt_file(username: str, file_path: str, doc_id: Optional[str] = None) ->
         "created_at": now_iso(),
     }
 
-    out_name = os.path.basename(file_path) + ".enc.pkl"
-    out_path = os.path.join(ENCRYPTED_DIR, out_name)
-    safe_save_data(out_path, packet)
+    enc_id = f"encrypted:{os.path.basename(file_path)}:{packet['created_at']}"
+    safe_save_data(enc_id, packet)
 
     log_event(
         username,
         "encrypt",
         "ok",
         doc_id=doc_id or os.path.basename(file_path),
-        extra={"enc_file": out_path},
+        extra={"enc_id": enc_id},
     )
-    return out_path
+    return enc_id
 
 
 def decrypt_file(username: str, enc_path: str, doc_id: Optional[str] = None) -> str:

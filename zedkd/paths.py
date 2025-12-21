@@ -2,6 +2,7 @@ import os
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 STORAGE_DIR = os.path.join(BASE_DIR, "storage")
+DB_PATH = os.path.join(STORAGE_DIR, "storage.db")
 
 KEYS_DIR = os.path.join(STORAGE_DIR, "keys")
 DOCUMENTS_DIR = os.path.join(STORAGE_DIR, "documents")
@@ -11,14 +12,15 @@ DECRYPTED_DIR = os.path.join(STORAGE_DIR, "decrypted")
 ARCHIVE_DIR = os.path.join(STORAGE_DIR, "archive")
 FORMS_DIR = os.path.join(STORAGE_DIR, "forms")
 
-AUDIT_LOG_PATH = os.path.join(STORAGE_DIR, "audit_log.pkl")
-DOCS_DB_PATH = os.path.join(STORAGE_DIR, "documents_db.pkl")
-SEQ_PATH = os.path.join(STORAGE_DIR, "sequences.pkl")
+AUDIT_LOG_PATH = "audit_log"
+DOCS_DB_PATH = "documents_db"
+SEQ_PATH = "sequences"
 
 
 __all__ = [
     "BASE_DIR",
     "STORAGE_DIR",
+    "DB_PATH",
     "KEYS_DIR",
     "DOCUMENTS_DIR",
     "ENCRYPTED_DIR",

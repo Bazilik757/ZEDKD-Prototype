@@ -1,7 +1,5 @@
-import os
 from typing import Any, Callable, Dict, List
 
-from .paths import FORMS_DIR
 from .utils import safe_load_data, safe_save_data
 
 __all__ = [
@@ -130,7 +128,7 @@ FORMS = {
 
 
 def form_path(form_no: int) -> str:
-    return os.path.join(FORMS_DIR, f"form_{form_no}.pkl")
+    return f"form_{form_no}"
 
 
 def load_form_rows(form_no: int) -> List[Dict[str, Any]]:

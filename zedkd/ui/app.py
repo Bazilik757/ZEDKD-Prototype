@@ -15,7 +15,7 @@ from ..documents import (
     save_documents_db,
 )
 from ..forms import FORMS, append_form_row, load_form_rows, save_form_rows, update_form_rows
-from ..paths import ARCHIVE_DIR, DOCUMENTS_DIR
+from ..paths import ARCHIVE_DIR, AUDIT_LOG_PATH, DOCUMENTS_DIR
 from ..utils import calc_file_hash, log_event, next_seq, now_iso, relpath_in_storage, safe_load_data
 from .dialogs import RowEditorDialog
 

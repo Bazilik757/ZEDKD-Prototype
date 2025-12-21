@@ -1084,16 +1084,16 @@ class ZEDKDGApp:
         if not d:
             messagebox.showwarning("Нет документа", "Выберите документ.")
             return
-        sig_path = filedialog.askopenfilename(
-            title="Выберите файл подписи",
-            filetypes=[("Подпись", "*.sig.pkl"), ("Все файлы", "*.*")]
-        )
-        if not sig_path:
+        if not d.sig_path:
+            messagebox.showwarning(
+                "Подпись не найдена",
+                "Для проверки подписи сначала подпишите документ (через этап маршрута или кнопку \"Подписать\").",
+            )
             return
         try:
-            ok = verify_signature(d.stored_path, sig_path)
+            ok = verify_signature(d.stored_path, d.sig_path)
             log_event(self.current_user or "system", "verify_manual", "ok" if ok else "fail",
-                      doc_id=d.doc_id, extra={"sig_path": sig_path})
+                      doc_id=d.doc_id, extra={"sig_path": d.sig_path})
             messagebox.showinfo("Проверка подписи", "Подпись действительна." if ok else "Подпись недействительна / документ изменён.")
             self.refresh_audit()
         except Exception as e:
@@ -1124,15 +1124,19 @@ class ZEDKDGApp:
     def decrypt_now(self):
         if not self.require_user():
             return
-        enc_path = filedialog.askopenfilename(
-            title="Выберите зашифрованный файл",
-            filetypes=[("Зашифрованные файлы", "*.enc.pkl"), ("Все файлы", "*.*")]
-        )
-        if not enc_path:
+        d = self.get_doc()
+        if not d:
+            messagebox.showwarning("Нет документа", "Выберите документ.")
+            return
+        if not d.enc_path:
+            messagebox.showwarning(
+                "Нет шифропакета",
+                "Для расшифровки нужно сначала зашифровать документ (этап маршрута или кнопка \"Зашифровать\").",
+            )
             return
         try:
-            out_path = decrypt_file(self.current_user, enc_path, doc_id=self.current_doc_id)
-            log_event(self.current_user, "decrypt_manual", "ok", doc_id=self.current_doc_id, extra={"dec_path": out_path})
+            out_path = decrypt_file(self.current_user, d.enc_path, doc_id=d.doc_id)
+            log_event(self.current_user, "decrypt_manual", "ok", doc_id=d.doc_id, extra={"dec_path": out_path})
             messagebox.showinfo("Расшифровка", f"Файл сохранён:\n{out_path}")
             self.refresh_audit()
         except Exception as e:

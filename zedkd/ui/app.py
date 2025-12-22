@@ -972,19 +972,23 @@ class ZEDKDGApp:
 
             # 5) Исполнение: проверка подписи
             elif step_idx == 5:
-                if not d.sig_path or not os.path.exists(d.sig_path):
-                    sig_path = filedialog.askopenfilename(
-                        title="Выберите файл подписи",
-                        filetypes=[("Подпись", "*.sig.pkl"), ("Все файлы", "*.*")]
+                if not d.sig_path:
+                    messagebox.showwarning(
+                        "Нет подписи",
+                        "Сначала подпишите документ, чтобы можно было проверить подпись автоматически.",
                     )
-                    if not sig_path:
-                        raise ValueError("Файл подписи не выбран")
-                    d.sig_path = sig_path
+                    self.set_status("Проверка подписи невозможна: нет сохранённой подписи")
+                    return
 
                 ok = verify_signature(d.stored_path, d.sig_path)
                 d.status = "Исполнение: подпись проверена (OK)" if ok else "Исполнение: подпись НЕ прошла"
-                log_event(self.current_user, "order_verify_signature", "ok" if ok else "fail",
-                          doc_id=d.doc_id, extra={"sig_path": d.sig_path})
+                log_event(
+                    self.current_user,
+                    "order_verify_signature",
+                    "ok" if ok else "fail",
+                    doc_id=d.doc_id,
+                    extra={"sig_path": d.sig_path},
+                )
 
                 self._update_form3_location(d.doc_id, "Подпись проверена" if ok else "Проблема подписи")
 

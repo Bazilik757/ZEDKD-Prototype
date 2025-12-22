@@ -2,6 +2,7 @@
 import os
 import shutil
 import tkinter as tk
+from datetime import datetime
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from typing import Optional, Dict, Any, List
 
@@ -616,7 +617,7 @@ class ZEDKDGApp:
         self.card_vars["hash"].set(d.hash_value)
         self.card_vars["status"].set(d.status)
 
-        step_text = ORDER_WORKFLOW_STEPS[d.step_index] if (d.doc_type == "Приказ" and d.step_index < len(ORDER_WORKFLOW_STEPS)) else "—"
+        step_text = ORDER_WORKFLOW_STEPS[d.step_index] if d.step_index < len(ORDER_WORKFLOW_STEPS) else "—"
         self.card_vars["step"].set(step_text)
 
         self.card_vars["order_reg_no"].set(d.order_reg_no or "—")
@@ -625,7 +626,7 @@ class ZEDKDGApp:
     def highlight_workflow(self):
         d = self.get_doc()
         self.workflow_list.selection_clear(0, "end")
-        if not d or d.doc_type != "Приказ":
+        if not d:
             return
         if 0 <= d.step_index < len(ORDER_WORKFLOW_STEPS):
             self.workflow_list.selection_set(d.step_index)
@@ -779,9 +780,6 @@ class ZEDKDGApp:
         if not d:
             messagebox.showwarning("Нет документа", "Выберите документ.")
             return
-        if d.doc_type != "Приказ":
-            messagebox.showwarning("Тип", "Маршрут реализован только для типа «Приказ».")
-            return
         if d.step_index >= len(ORDER_WORKFLOW_STEPS):
             messagebox.showinfo("Маршрут", "Все этапы уже пройдены.")
             return
@@ -804,9 +802,6 @@ class ZEDKDGApp:
         d = self.get_doc()
         if not d:
             messagebox.showwarning("Нет документа", "Выберите документ.")
-            return
-        if d.doc_type != "Приказ":
-            messagebox.showwarning("Тип", "Автопроход реализован только для типа «Приказ».")
             return
 
         while d.step_index < len(ORDER_WORKFLOW_STEPS):

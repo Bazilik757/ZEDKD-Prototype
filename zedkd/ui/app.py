@@ -71,70 +71,70 @@ class ZEDKDGApp:
         except Exception:
             pass
 
-        bg = "#0f172a"
-        panel = "#0b1225"
-        glass = "#16233d"
-        accent = "#7c3aed"
-        accent2 = "#22d3ee"
-        text = "#e2e8f0"
-        muted = "#94a3b8"
+        bg = "#f7f5fb"
+        panel = "#ffffff"
+        glass = "#f0e9ff"
+        accent = "#ff82c3"
+        accent2 = "#8bb7ff"
+        text = "#2d1b3f"
+        muted = "#8a7fa0"
 
         self.root.configure(bg=bg)
         self.style.configure("TFrame", background=bg)
         self.style.configure("Glass.TFrame", background=glass, relief="flat")
-        self.style.configure("Title.TLabel", font=("Inter", 18, "bold"), foreground="white", background=bg)
-        self.style.configure("Muted.TLabel", foreground=muted, background=bg)
+        self.style.configure("Title.TLabel", font=("Nunito", 18, "bold"), foreground=text, background=bg)
+        self.style.configure("Muted.TLabel", foreground=muted, background=bg, font=("Nunito", 10))
         self.style.configure("Card.TLabelframe", background=panel, relief="solid", borderwidth=1)
-        self.style.configure("Card.TLabelframe.Label", background=panel, foreground=accent2, font=("Inter", 11, "bold"))
+        self.style.configure("Card.TLabelframe.Label", background=panel, foreground=accent, font=("Nunito", 11, "bold"))
         self.style.configure(
             "Accent.TButton",
             padding=12,
-            font=("Inter", 11, "bold"),
+            font=("Nunito", 11, "bold"),
             background=accent,
             foreground="white",
             borderwidth=0,
         )
         self.style.map(
             "Accent.TButton",
-            background=[("!disabled", accent), ("active", "#6d28d9")],
+            background=[("!disabled", accent), ("active", "#ff6aa9")],
             foreground=[("!disabled", "white")],
         )
         self.style.configure(
             "Soft.TButton",
             padding=10,
-            font=("Inter", 10),
+            font=("Nunito", 10),
             background=glass,
             foreground=text,
             borderwidth=0,
         )
-        self.style.map("Soft.TButton", background=[("active", "#1e2c46")])
-        self.style.configure("SideNav.TRadiobutton", background=bg, foreground=text, font=("Inter", 11, "bold"))
+        self.style.map("Soft.TButton", background=[("active", "#e7dbff")])
+        self.style.configure("SideNav.TRadiobutton", background=bg, foreground=text, font=("Nunito", 11, "bold"))
         self.style.map(
             "SideNav.TRadiobutton",
             background=[("selected", glass)],
-            foreground=[("selected", accent2)],
+            foreground=[("selected", accent)],
         )
-        self.style.configure("Cute.TLabel", background=panel, foreground=text, font=("Inter", 11, "bold"))
-        self.style.configure("CuteMuted.TLabel", background=panel, foreground=muted)
+        self.style.configure("Cute.TLabel", background=panel, foreground=text, font=("Nunito", 11, "bold"))
+        self.style.configure("CuteMuted.TLabel", background=panel, foreground=muted, font=("Nunito", 10))
         self.style.configure(
             "Chip.TLabel",
-            background="#1f2937",
+            background="#ffe7f3",
             foreground=text,
             padding=(8, 4),
-            font=("Inter", 9, "bold"),
+            font=("Nunito", 9, "bold"),
         )
         self.style.configure("Glow.TLabelframe", background=glass, borderwidth=1, relief="solid")
-        self.style.configure("Glow.TLabelframe.Label", background=glass, foreground=accent2, font=("Inter", 11, "bold"))
+        self.style.configure("Glow.TLabelframe.Label", background=glass, foreground=accent2, font=("Nunito", 11, "bold"))
         self.style.configure(
             "Outline.TButton",
             padding=10,
-            font=("Inter", 10, "bold"),
-            background=panel,
+            font=("Nunito", 10, "bold"),
+            background=glass,
             foreground=text,
             borderwidth=1,
             relief="solid",
         )
-        self.style.map("Outline.TButton", background=[("active", "#1e2c46")], bordercolor=[("active", accent2)])
+        self.style.map("Outline.TButton", background=[("active", "#e7dbff")], bordercolor=[("active", accent)])
 
     def require_user(self):
         if not self.current_user:
@@ -187,22 +187,22 @@ class ZEDKDGApp:
         shell = ttk.Frame(self.root, padding=10, style="TFrame")
         shell.pack(fill="both", expand=True)
 
-        halo = tk.Canvas(shell, height=180, bg="#0f172a", highlightthickness=0, bd=0)
+        halo = tk.Canvas(shell, height=160, bg="#f7f5fb", highlightthickness=0, bd=0)
         halo.pack(fill="x")
-        halo.create_oval(-180, -80, 320, 220, fill="#7c3aed", outline="")
-        halo.create_oval(220, -120, 760, 260, fill="#22d3ee", outline="")
-        halo.create_oval(680, -140, 1280, 260, fill="#0ea5e9", outline="")
+        halo.create_oval(-220, -120, 280, 220, fill="#ffe7f3", outline="")
+        halo.create_oval(140, -100, 720, 220, fill="#e0f2ff", outline="")
+        halo.create_oval(620, -120, 1220, 220, fill="#f3e8ff", outline="")
 
-        header = ttk.Frame(shell, padding=10, style="Glass.TFrame")
+        header = ttk.Frame(shell, padding=12, style="Glass.TFrame")
         header.place(relx=0.5, rely=0, anchor="n", relwidth=0.98)
-        ttk.Label(header, text="ZEDKD Prism", style="Title.TLabel").pack(side="left", padx=(4, 12))
-        ttk.Label(header, text="Единый центр документов, криптоопераций и аудита", style="Muted.TLabel").pack(side="left")
+        ttk.Label(header, text="🌸 ZEDKD Cozy Desk", style="Title.TLabel").pack(side="left", padx=(6, 12))
+        ttk.Label(header, text="Тёплый центр документов, криптоопераций и аудита", style="Muted.TLabel").pack(side="left")
         self.user_label = ttk.Label(header, textvariable=self.user_name_var, style="Muted.TLabel")
         self.user_label.pack(side="right", padx=8)
 
         sub = ttk.Frame(shell, style="TFrame")
         sub.pack(fill="x", pady=(6, 10))
-        ttk.Label(sub, text="✨ Новый облик: стеклянные панели, неоновые акценты и удобные карточки", style="Muted.TLabel").pack(side="left")
+        ttk.Label(sub, text="✨ Нежный облик: пастельные панельки, эмодзи и уютные карточки", style="Muted.TLabel").pack(side="left")
         ttk.Label(sub, textvariable=self.status_var, style="Muted.TLabel").pack(side="right")
 
         body = ttk.Frame(shell, style="TFrame")
@@ -230,7 +230,7 @@ class ZEDKDGApp:
     def _build_nav(self, nav: ttk.Frame):
         profile = ttk.LabelFrame(nav, text="Профиль и настроение", padding=12, style="Glow.TLabelframe")
         profile.pack(fill="x")
-        ttk.Label(profile, text="🌌", font=("Segoe UI Emoji", 32), background="#16233d").pack()
+        ttk.Label(profile, text="🌈", font=("Segoe UI Emoji", 32), background="#f0e9ff").pack()
         ttk.Label(profile, textvariable=self.user_name_var, style="Cute.TLabel").pack(pady=(6, 2))
         ttk.Label(profile, textvariable=self.status_var, style="CuteMuted.TLabel").pack()
 
@@ -368,7 +368,15 @@ class ZEDKDGApp:
         wf = ttk.LabelFrame(right, text="Путь документа", padding=12, style="Glow.TLabelframe")
         wf.pack(fill="both", expand=True, pady=(12, 0))
 
-        self.workflow_list = tk.Listbox(wf, height=12, bg="#0b1225", fg="#e2e8f0", highlightthickness=0, relief="flat", selectbackground="#22d3ee")
+        self.workflow_list = tk.Listbox(
+            wf,
+            height=12,
+            bg="#fff7fb",
+            fg="#2d1b3f",
+            highlightthickness=0,
+            relief="flat",
+            selectbackground="#ffe0f2",
+        )
         self.workflow_list.pack(fill="both", expand=True)
         for s in ORDER_WORKFLOW_STEPS:
             self.workflow_list.insert("end", f"∘ {s}")
@@ -398,7 +406,13 @@ class ZEDKDGApp:
 
     def build_form_tab(self, parent, form_no: int):
         meta = FORMS[form_no]
-        ttk.Label(parent, text=meta["title"], font=("Inter", 11, "bold"), background="#16233d", foreground="#e2e8f0").pack(anchor="w", pady=(0, 6))
+        ttk.Label(
+            parent,
+            text=meta["title"],
+            font=("Nunito", 11, "bold"),
+            background="#f0e9ff",
+            foreground="#2d1b3f",
+        ).pack(anchor="w", pady=(0, 6))
 
         columns = meta["columns"]
 
